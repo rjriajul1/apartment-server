@@ -1,7 +1,7 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const { MongoClient, ServerApiVersion } = require("mongodb");
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -9,7 +9,6 @@ const port = process.env.PORT || 3000;
 // Middleware
 app.use(cors());
 app.use(express.json());
-
 
 const uri = `mongodb+srv://${process.env.USER_DB}:${process.env.PASS_DB}@cluster0.cvlwqch.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
@@ -19,23 +18,33 @@ const client = new MongoClient(uri, {
     version: ServerApiVersion.v1,
     strict: true,
     deprecationErrors: true,
-  }
+  },
 });
 
 async function run() {
   try {
+    const db = client.db("apartmentDB");
+    const apartmentsCollection = db.collection("apartments");
 
+    app.get('/apartments' , async (req,res)=> {
+      const page = parseInt(req.query.page);
+      const size = parseInt(req.query.size)
 
+      const result = await apartmentsCollection.find().skip(page * size).limit(size).toArray()
+      res.send(result)
+    })
 
+    app.get('/apartment-count', async (req,res)=> {
+      const count = await apartmentsCollection.estimatedDocumentCount()
+      res.send({count})
+    })
 
-
-
-
-    
    
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
@@ -43,10 +52,9 @@ async function run() {
 }
 run().catch(console.dir);
 
-
 // Root route
-app.get('/', (req, res) => {
-  res.send('Apartment server is running 🚀');
+app.get("/", (req, res) => {
+  res.send("Apartment server is running 🚀");
 });
 
 // Start server
