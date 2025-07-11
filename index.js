@@ -27,6 +27,7 @@ async function run() {
     const apartmentsCollection = db.collection("apartments");
     const agreementsCollection = db.collection("agreements");
     const usersCollection = db.collection("users");
+    const announcementsCollection = db.collection("announcements");
 
     // user api
 
@@ -151,6 +152,15 @@ async function run() {
       const result = await agreementsCollection.updateOne(query,updateDoc)
       res.send(result)
 
+    })
+
+
+    // announcement api 
+
+    app.post('/announcement', async (req,res)=> {
+      const newAnnouncement = req.body;
+      const result = await announcementsCollection.insertOne(newAnnouncement)
+      res.send(result)
     })
 
     // Send a ping to confirm a successful connection
