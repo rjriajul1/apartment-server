@@ -30,6 +30,11 @@ async function run() {
     const announcementsCollection = db.collection("announcements");
 
     // user api
+    
+    app.get('/members',async (req,res)=> {
+      const result = await usersCollection.find({role:'member'}).toArray()
+      res.send(result)
+    })
 
     app.post("/users-add", async (req, res) => {
       const newUser = req.body;
@@ -54,6 +59,18 @@ async function run() {
       const result = await usersCollection.insertOne(newUser);
       res.send(result);
     });
+
+    app.patch('/updateRole/:email',async (req,res)=> {
+        const email = req.params.email
+        const query = {email}
+        const updateDoc = {
+          $set: {
+            role: 'user'
+          }
+        }
+        const result = await usersCollection.updateOne(query,updateDoc)
+        res.send(result)
+    })
 
     // apartment api
     app.get("/apartments", async (req, res) => {
