@@ -32,8 +32,7 @@ async function run() {
 
     app.post("/users-add", async (req, res) => {
       const newUser = req.body;
-      const {email} = req.body
-      const query = {email: email}
+      const query = {email: newUser?.email}
       newUser.role = 'user'
       newUser.created_at = new Date().toISOString()
       newUser.last_logged_In = new Date().toISOString()
@@ -82,6 +81,11 @@ async function run() {
       res.send(result);
     });
 
+    app.get('/agreementByStatus', async (req,res)=> {
+      const result = await agreementsCollection.find({status:'pending'}).toArray()
+      res.send(result)
+    })
+
     app.post("/agreement-add", async (req, res) => {
       const newAgreement = req.body;
       const apartmentId = req.body.apartmentId;
@@ -114,6 +118,40 @@ async function run() {
       const result = await agreementsCollection.insertOne(newAgreement);
       res.status(201).send({ result, addStatus });
     });
+
+    app.patch('/accept/:id',async (req,res)=> {
+      const id = req.params.id
+      const email = req.body.email;
+      if(email){
+        const updateDoc = {
+          $set: {
+            role: 'member'
+          }
+        }
+        await usersCollection.updateOne({email},updateDoc)
+      }
+      const query = {_id: new ObjectId(id)};
+      const updateDoc = {
+        $set: {
+          status: 'accept'
+        }
+      }
+      const result = await agreementsCollection.updateOne(query,updateDoc)
+      res.send(result)
+
+    })
+    app.patch('/reject/:id',async (req,res)=> {
+      const id = req.params.id
+      const query = {_id: new ObjectId(id)};
+      const updateDoc = {
+        $set: {
+          status: 'reject'
+        }
+      }
+      const result = await agreementsCollection.updateOne(query,updateDoc)
+      res.send(result)
+
+    })
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
