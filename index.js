@@ -156,7 +156,10 @@ async function run() {
 
 
     // announcement api 
-
+    app.get('/announcements', async (req,res)=> {
+      const result = await announcementsCollection.find().toArray();
+      res.send(result)
+    })
     app.post('/announcement', async (req,res)=> {
       const newAnnouncement = req.body;
       const result = await announcementsCollection.insertOne(newAnnouncement)
