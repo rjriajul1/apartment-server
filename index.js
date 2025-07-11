@@ -1,7 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -25,21 +25,96 @@ async function run() {
   try {
     const db = client.db("apartmentDB");
     const apartmentsCollection = db.collection("apartments");
+    const agreementsCollection = db.collection("agreements");
+    const usersCollection = db.collection("users");
 
-    app.get('/apartments' , async (req,res)=> {
+    // user api
+
+    app.post("/users-add", async (req, res) => {
+      const newUser = req.body;
+      const {email} = req.body
+      const query = {email: email}
+      newUser.role = 'user'
+      newUser.created_at = new Date().toISOString()
+      newUser.last_logged_In = new Date().toISOString()
+      
+      const existingUser = await usersCollection.findOne(query);
+      if (existingUser) {
+        const updateDoc ={
+          $set:{
+           last_logged_In: new Date().toISOString()
+          }
+        }
+        const result = await usersCollection.updateOne(query,updateDoc)
+        return res.send({
+          result:result,
+          message: 'already exits this user'
+        })
+      }
+      const result = await usersCollection.insertOne(newUser);
+      res.send(result);
+    });
+
+    // apartment api
+    app.get("/apartments", async (req, res) => {
       const page = parseInt(req.query.page);
-      const size = parseInt(req.query.size)
+      const size = parseInt(req.query.size);
 
-      const result = await apartmentsCollection.find().skip(page * size).limit(size).toArray()
-      res.send(result)
-    })
+      const result = await apartmentsCollection
+        .find()
+        .skip(page * size)
+        .limit(size)
+        .toArray();
+      res.send(result);
+    });
 
-    app.get('/apartment-count', async (req,res)=> {
-      const count = await apartmentsCollection.estimatedDocumentCount()
-      res.send({count})
-    })
+    app.get("/apartment-count", async (req, res) => {
+      const count = await apartmentsCollection.estimatedDocumentCount();
+      res.send({ count });
+    });
 
-   
+    // agreement api
+
+    app.get("/agreementByEmail/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { customer_email: email };
+      const result = await agreementsCollection.find(query).toArray();
+      res.send(result);
+    });
+
+    app.post("/agreement-add", async (req, res) => {
+      const newAgreement = req.body;
+      const apartmentId = req.body.apartmentId;
+      const { customer_email } = req.body;
+
+      const existingAgreement = await agreementsCollection.findOne({
+        customer_email,
+      });
+      if (existingAgreement) {
+        return res
+          .status(200)
+          .send({
+            message: "Your are already requested a agreement",
+            status: 200,
+          });
+      }
+
+      const filter = { _id: new ObjectId(apartmentId) };
+      const updateDoc = {
+        $set: {
+          status: "requested",
+        },
+      };
+      const options = { upsert: true };
+      const addStatus = await apartmentsCollection.updateOne(
+        filter,
+        updateDoc,
+        options
+      );
+      const result = await agreementsCollection.insertOne(newAgreement);
+      res.status(201).send({ result, addStatus });
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
