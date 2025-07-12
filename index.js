@@ -2,7 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
-
+const admin = require("firebase-admin");
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -21,8 +21,52 @@ const client = new MongoClient(uri, {
   },
 });
 
+
+
+const serviceAccount = require("./firebase-admin-key.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
 async function run() {
   try {
+
+ 
+    // middleware
+
+    const verifyToken = async (req,res,next) => {
+         const header = req.headers.authorization;
+         if(!header){
+          return res.status(401).send({message: "unauthorized access"})
+         }
+
+         const token = header.split(" ")[1]
+         if(!token){
+          return res.status(401).send({message: "unauthorized access"})
+         }
+         try{
+           const decodedToken = await admin.auth().verifyIdToken(token)
+           req.decoded = decodedToken;
+          next()
+         }
+         catch {
+          return res.status(403).send({message: "forbidden access"})
+         }
+
+         
+    }
+
+    const emailVerify = async(req,res,next) => {
+      const email = req.params.email;
+      const decodeEmail = req.decoded.email;
+       if(email !== decodeEmail){
+        return res.status(403).send({message: "forbidden access"})
+       }
+      next()
+    }
+
     const db = client.db("apartmentDB");
     const apartmentsCollection = db.collection("apartments");
     const agreementsCollection = db.collection("agreements");
@@ -30,8 +74,7 @@ async function run() {
     const announcementsCollection = db.collection("announcements");
 
     // user api
-
-    app.get('/user/:email', async (req,res)=>{
+    app.get('/user/:email',verifyToken,emailVerify, async (req,res)=>{
       const email = req.params.email;
       const query = {email}
       const result = await usersCollection.findOne(query)
@@ -44,7 +87,6 @@ async function run() {
         result.block_name = agreements?.block_name,
         result.apartment_no = agreements?.apartment_no
       }
-     
       res.send(result)
     })
     
@@ -191,7 +233,6 @@ async function run() {
       res.send(result)
 
     })
-
 
     // announcement api 
     app.get('/announcements', async (req,res)=> {
