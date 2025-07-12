@@ -30,6 +30,23 @@ async function run() {
     const announcementsCollection = db.collection("announcements");
 
     // user api
+
+    app.get('/user/:email', async (req,res)=>{
+      const email = req.params.email;
+      const query = {email}
+      const result = await usersCollection.findOne(query)
+      
+      const agreements = await agreementsCollection.findOne({customer_email: email})
+
+      for(const agr in agreements){
+        result.accept_date = agreements?.accept_date,
+        result.floor_no = agreements?.floor_no,
+        result.block_name = agreements?.block_name,
+        result.apartment_no = agreements?.apartment_no
+      }
+     
+      res.send(result)
+    })
     
     app.get('/members',async (req,res)=> {
       const result = await usersCollection.find({role:'member'}).toArray()
@@ -143,18 +160,22 @@ async function run() {
       if(email){
         const updateDoc = {
           $set: {
-            role: 'member'
+            role: 'member',
+            
           }
         }
+       
         await usersCollection.updateOne({email},updateDoc)
       }
       const query = {_id: new ObjectId(id)};
       const updateDoc = {
         $set: {
-          status: 'accept'
+          status: 'accept',
+          accept_date: new Date().toISOString()
         }
       }
-      const result = await agreementsCollection.updateOne(query,updateDoc)
+       const options = {upsert:true}
+      const result = await agreementsCollection.updateOne(query,updateDoc,options)
       res.send(result)
 
     })
