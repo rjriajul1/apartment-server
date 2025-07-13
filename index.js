@@ -30,7 +30,17 @@ admin.initializeApp({
 
 async function run() {
   try {
-    // middleware
+ 
+
+    const db = client.db("apartmentDB");
+    const apartmentsCollection = db.collection("apartments");
+    const agreementsCollection = db.collection("agreements");
+    const usersCollection = db.collection("users");
+    const announcementsCollection = db.collection("announcements");
+    const paymentsCollection = db.collection("payments");
+
+
+       // middleware
 
     const verifyToken = async (req, res, next) => {
       const header = req.headers.authorization;
@@ -60,12 +70,26 @@ async function run() {
       next();
     };
 
-    const db = client.db("apartmentDB");
-    const apartmentsCollection = db.collection("apartments");
-    const agreementsCollection = db.collection("agreements");
-    const usersCollection = db.collection("users");
-    const announcementsCollection = db.collection("announcements");
-    const paymentsCollection = db.collection("payments");
+    const verifyAdmin = async(req,res,next) => {
+      const email = req.decoded.email;
+      const query = {email}
+      const user = await usersCollection.findOne(query)
+      if(!user || user?.role !== 'admin'){
+        return res.status(403).send({message: "forbidden access"})
+      }
+      next()
+    }
+    const verifyMember = async(req,res,next) => {
+      const email = req.decoded.email;
+      const query = {email}
+      const user = await usersCollection.findOne(query)
+      if(!user || user?.role !== 'member'){
+        return res.status(403).send({message: "forbidden access"})
+      }
+      next()
+    }
+
+
 
     // payment api
 
