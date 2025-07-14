@@ -38,6 +38,7 @@ async function run() {
     const usersCollection = db.collection("users");
     const announcementsCollection = db.collection("announcements");
     const paymentsCollection = db.collection("payments");
+    const couponsCollection = db.collection("coupons");
 
 
        // middleware
@@ -128,7 +129,16 @@ async function run() {
     });
 
     // user api
-    app.get("/user/:email", verifyToken, emailVerify, async (req, res) => {
+     app.get("/user-count", async (req, res) => {
+      const count = await usersCollection.countDocuments({role:'user'});
+      res.send({ count });
+    });
+     app.get("/member-count", async (req, res) => {
+      const count = await usersCollection.countDocuments({role:'member'});
+      res.send({ count });
+    });
+
+    app.get("/user/:email", verifyToken,  async (req, res) => {
       const email = req.params.email;
       const query = { email };
       const result = await usersCollection.findOne(query);
@@ -206,6 +216,12 @@ async function run() {
     });
 
     // agreement api
+
+
+    app.get("/agreement-count", async (req, res) => {
+      const count = await agreementsCollection.estimatedDocumentCount();
+      res.send({ count });
+    });
 
     app.get("/agreementByEmail/:email", async (req, res) => {
       const email = req.params.email;
@@ -301,6 +317,21 @@ async function run() {
       const result = await announcementsCollection.insertOne(newAnnouncement);
       res.send(result);
     });
+
+
+
+    // coupons api 
+
+    app.get('/coupons',async (req,res)=> {
+      const result = await couponsCollection.find().toArray()
+      res.send(result)
+    })
+    app.post('/add-coupon',async (req,res)=> {
+      const newCoupon = req.body;
+      const result = await couponsCollection.insertOne(newCoupon)
+      res.send(result)
+    })
+
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
