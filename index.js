@@ -30,8 +30,6 @@ admin.initializeApp({
 
 async function run() {
   try {
- 
-
     const db = client.db("apartmentDB");
     const apartmentsCollection = db.collection("apartments");
     const agreementsCollection = db.collection("agreements");
@@ -40,8 +38,7 @@ async function run() {
     const paymentsCollection = db.collection("payments");
     const couponsCollection = db.collection("coupons");
 
-
-       // middleware
+    // middleware
 
     const verifyToken = async (req, res, next) => {
       const header = req.headers.authorization;
@@ -71,74 +68,70 @@ async function run() {
       next();
     };
 
-    const verifyAdmin = async(req,res,next) => {
+    const verifyAdmin = async (req, res, next) => {
       const email = req.decoded.email;
-      const query = {email}
-      const user = await usersCollection.findOne(query)
-      if(!user || user?.role !== 'admin'){
-        return res.status(403).send({message: "forbidden access"})
+      const query = { email };
+      const user = await usersCollection.findOne(query);
+      if (!user || user?.role !== "admin") {
+        return res.status(403).send({ message: "forbidden access" });
       }
-      next()
-    }
-    const verifyMember = async(req,res,next) => {
+      next();
+    };
+    const verifyMember = async (req, res, next) => {
       const email = req.decoded.email;
-      const query = {email}
-      const user = await usersCollection.findOne(query)
-      if(!user || user?.role !== 'member'){
-        return res.status(403).send({message: "forbidden access"})
+      const query = { email };
+      const user = await usersCollection.findOne(query);
+      if (!user || user?.role !== "member") {
+        return res.status(403).send({ message: "forbidden access" });
       }
-      next()
-    }
-
-
+      next();
+    };
 
     // payment api
 
-    app.get('/paymentHistory/:email',async (req,res)=> {
-      const email = req.params.email;
-      const cursor = {customer_email:email}
-      const result = await paymentsCollection.find(cursor).toArray()
-      res.send(result)
-    })
-    
-    app.post('/payment', async (req,res)=> {
-      const payment = req.body
-      const result = await paymentsCollection.insertOne(payment)
-      res.send(result)
-      
-    })
+    app.get(
+      "/paymentHistory/:email",
+      verifyToken,
+      emailVerify,
+      verifyMember,
+      async (req, res) => {
+        const email = req.params.email;
+        const cursor = { customer_email: email };
+        const result = await paymentsCollection.find(cursor).toArray();
+        res.send(result);
+      }
+    );
+
+    app.post("/payment", verifyToken, async (req, res) => {
+      const payment = req.body;
+      const result = await paymentsCollection.insertOne(payment);
+      res.send(result);
+    });
 
     app.post("/create-payment-intent", async (req, res) => {
-      const { agreementId } = req.body;
-      const agreement = await agreementsCollection.findOne({
-        _id: new ObjectId(agreementId),
-      });
-  
-      if (!agreement){
-         return res.status(404).send({ message: "not found agreement !!!" });
-      }
-      const rent = agreement?.rent * 100
- 
-      // // stripe
-      const {client_secret }= await stripe.paymentIntents.create({
+      const amount = req.body.amount;
+      console.log(amount);
+      const rent = amount * 100;
+
+      // stripe
+      const { client_secret } = await stripe.paymentIntents.create({
         amount: rent,
         currency: "bdt",
       });
-
       res.send({ clientSecret: client_secret });
     });
 
     // user api
-     app.get("/user-count", async (req, res) => {
-      const count = await usersCollection.countDocuments({role:'user'});
+    app.get("/user-count", async (req, res) => {
+      const count = await usersCollection.countDocuments({ role: "user" });
       res.send({ count });
     });
-     app.get("/member-count", async (req, res) => {
-      const count = await usersCollection.countDocuments({role:'member'});
+    app.get("/member-count", async (req, res) => {
+      const count = await usersCollection.countDocuments({ role: "member" });
       res.send({ count });
     });
 
-    app.get("/user/:email", verifyToken,  async (req, res) => {
+    app.get("/user/:email", verifyToken, async (req, res) => {
       const email = req.params.email;
       const query = { email };
       const result = await usersCollection.findOne(query);
@@ -156,7 +149,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/members", async (req, res) => {
+    app.get("/members", verifyToken, verifyAdmin, async (req, res) => {
       const result = await usersCollection.find({ role: "member" }).toArray();
       res.send(result);
     });
@@ -217,25 +210,35 @@ async function run() {
 
     // agreement api
 
-
     app.get("/agreement-count", async (req, res) => {
       const count = await agreementsCollection.estimatedDocumentCount();
       res.send({ count });
     });
 
-    app.get("/agreementByEmail/:email", async (req, res) => {
-      const email = req.params.email;
-      const query = { customer_email: email };
-      const result = await agreementsCollection.findOne(query);
-      res.send(result);
-    });
+    app.get(
+      "/agreementByEmail/:email",
+      verifyToken,
+      emailVerify,
+      verifyMember,
+      async (req, res) => {
+        const email = req.params.email;
+        const query = { customer_email: email };
+        const result = await agreementsCollection.findOne(query);
+        res.send(result);
+      }
+    );
 
-    app.get("/agreementByStatus", async (req, res) => {
-      const result = await agreementsCollection
-        .find({ status: "pending" })
-        .toArray();
-      res.send(result);
-    });
+    app.get(
+      "/agreementByStatus",
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        const result = await agreementsCollection
+          .find({ status: "pending" })
+          .toArray();
+        res.send(result);
+      }
+    );
 
     app.post("/agreement-add", async (req, res) => {
       const newAgreement = req.body;
@@ -318,20 +321,37 @@ async function run() {
       res.send(result);
     });
 
+    // coupons api
+    app.get("/coupons", async (req, res) => {
+      const result = await couponsCollection.find().toArray();
+      res.send(result);
+    });
 
+    app.get("/coupon-code", async (req, res) => {
+      const code = req.query.code;
+      const query = { code };
 
-    // coupons api 
+      const result = await couponsCollection.findOne(query);
 
-    app.get('/coupons',async (req,res)=> {
-      const result = await couponsCollection.find().toArray()
-      res.send(result)
-    })
-    app.post('/add-coupon',async (req,res)=> {
+      if (!result) {
+        return res.send({ message: "not fount this code" });
+      }
+
+      res.send(result);
+    });
+
+    app.post("/add-coupon", async (req, res) => {
       const newCoupon = req.body;
-      const result = await couponsCollection.insertOne(newCoupon)
-      res.send(result)
-    })
+      const result = await couponsCollection.insertOne(newCoupon);
+      res.send(result);
+    });
 
+    app.delete("/coupon-delete/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await couponsCollection.deleteOne(query);
+      res.send(result);
+    });
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
